@@ -2,6 +2,9 @@
 
 import { useState, useEffect, useRef } from "react";
 
+/* ─────────────────────────────────────────
+   CDN LOADERS
+───────────────────────────────────────── */
 const loadGSAP = (): Promise<void> =>
   new Promise((resolve) => {
     if ((window as any).gsap) return resolve();
@@ -19,38 +22,52 @@ const loadGSAP = (): Promise<void> =>
     document.head.appendChild(s1);
   });
 
+const loadThree = (): Promise<void> =>
+  new Promise((resolve) => {
+    if ((window as any).THREE) return resolve();
+    const s = document.createElement("script");
+    s.src = "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js";
+    s.onload = () => resolve();
+    document.head.appendChild(s);
+  });
+
 const injectFonts = () => {
-  if (document.getElementById("ah2-fonts")) return;
-  const link = document.createElement("link");
-  link.id = "ah2-fonts";
-  link.rel = "stylesheet";
-  link.href = "https://fonts.googleapis.com/css2?family=Unbounded:wght@700;900&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap";
-  document.head.appendChild(link);
+  if (document.getElementById("lx-fonts")) return;
+  const l = document.createElement("link");
+  l.id = "lx-fonts";
+  l.rel = "stylesheet";
+  l.href = "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,600;0,700;1,300;1,600&family=Syncopate:wght@400;700&family=Jost:wght@200;300;400&display=swap";
+  document.head.appendChild(l);
 };
 
+/* ─────────────────────────────────────────
+   STYLES
+───────────────────────────────────────── */
 const injectStyles = () => {
-  if (document.getElementById("ah2-styles")) return;
-  const style = document.createElement("style");
-  style.id = "ah2-styles";
-  style.textContent = `
+  if (document.getElementById("lx-styles")) return;
+  const s = document.createElement("style");
+  s.id = "lx-styles";
+  s.textContent = `
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
     :root {
-      --bg: #03030a;
-      --bg2: #07070f;
-      --white: #eeeae2;
-      --dim: rgba(238,234,226,0.38);
-      --accent: #FF3E5E;
-      --accent2: #ff6b83;
-      --gold: #F0C040;
-      --border: rgba(255,255,255,0.07);
-      --card-bg: rgba(255,255,255,0.03);
+      --bg:      #050509;
+      --bg2:     #080810;
+      --surface: rgba(255,255,255,0.032);
+      --border:  rgba(255,255,255,0.07);
+      --blue:    #2EB5FF;
+      --blue2:   #1a8fd1;
+      --blue-dim: rgba(46,181,255,0.12);
+      --gold:    #C9A84C;
+      --white:   #F2EFE8;
+      --dim:     rgba(242,239,232,0.38);
+      --dim2:    rgba(242,239,232,0.18);
     }
 
     html { scroll-behavior: smooth; }
+    body { overflow-x: hidden; }
 
-    .ah-root {
-      font-family: 'DM Sans', sans-serif;
+    .lx-root {
+      font-family: 'Jost', sans-serif;
       background: var(--bg);
       color: var(--white);
       min-height: 100vh;
@@ -58,657 +75,1185 @@ const injectStyles = () => {
       cursor: none;
     }
 
-    /* ── CUSTOM CURSOR ── */
-    .ah-cursor {
-      position: fixed; top: 0; left: 0;
-      width: 10px; height: 10px;
-      background: var(--accent);
-      border-radius: 50%;
-      pointer-events: none;
-      z-index: 9999;
-      transform: translate(-50%, -50%);
-      transition: width 0.25s, height 0.25s, background 0.25s;
-      mix-blend-mode: exclusion;
+    /* ── PRELOADER ── */
+    .lx-preloader {
+      position: fixed; inset: 0; z-index: 9000;
+      background: var(--bg);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 28px;
     }
-    .ah-cursor-ring {
-      position: fixed; top: 0; left: 0;
-      width: 36px; height: 36px;
-      border: 1px solid rgba(255,62,94,0.5);
-      border-radius: 50%;
-      pointer-events: none;
-      z-index: 9998;
-      transform: translate(-50%, -50%);
-      transition: width 0.4s ease, height 0.4s ease, border-color 0.4s;
+    .lx-pre-logo {
+      font-family: 'Syncopate', sans-serif;
+      font-size: 1.1rem; font-weight: 700;
+      letter-spacing: 0.35em; text-transform: uppercase;
+      color: var(--white); opacity: 0;
     }
-    .ah-root:has(*:hover) .ah-cursor { width: 14px; height: 14px; }
+    .lx-pre-bar-wrap {
+      width: 220px; height: 1px;
+      background: rgba(255,255,255,0.08);
+      overflow: hidden;
+    }
+    .lx-pre-bar {
+      height: 100%; width: 0%;
+      background: linear-gradient(to right, var(--blue), var(--gold));
+      transition: width 0.05s linear;
+    }
+    .lx-pre-count {
+      font-family: 'Syncopate', sans-serif;
+      font-size: 0.6rem; letter-spacing: 0.4em;
+      color: var(--dim); font-weight: 400;
+    }
 
-    /* ── NOISE OVERLAY ── */
-    .ah-noise {
-      position: fixed; inset: 0; pointer-events: none; z-index: 1000;
-      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
-      background-repeat: repeat;
-      background-size: 180px;
-      opacity: 0.45;
+    /* ── CURSOR ── */
+    .lx-cursor {
+      position: fixed; z-index: 8000; pointer-events: none;
+      top: 0; left: 0;
+      transform: translate(-50%,-50%);
+    }
+    .lx-cursor-dot {
+      width: 6px; height: 6px; background: var(--blue);
+      border-radius: 50%;
+      transition: transform 0.15s, background 0.3s;
+    }
+    .lx-cursor-ring {
+      position: fixed; z-index: 7999; pointer-events: none;
+      top: 0; left: 0;
+      width: 40px; height: 40px;
+      border: 1px solid rgba(46,181,255,0.35);
+      border-radius: 50%;
+      transform: translate(-50%,-50%);
+    }
+    .lx-cursor-text {
+      position: fixed; z-index: 8001; pointer-events: none;
+      top: 0; left: 0;
+      font-family: 'Syncopate', sans-serif;
+      font-size: 0.45rem; letter-spacing: 0.18em; text-transform: uppercase;
+      color: var(--blue); white-space: nowrap;
+      transform: translate(-50%, 20px);
+      opacity: 0; transition: opacity 0.3s;
+    }
+
+    /* ── NOISE ── */
+    .lx-noise {
+      position: fixed; inset: 0; pointer-events: none; z-index: 7000;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+      background-size: 200px; opacity: 0.5;
     }
 
     /* ── NAV ── */
-    .ah-nav {
-      position: fixed; top: 0; left: 0; right: 0; z-index: 200;
+    .lx-nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 500;
       display: flex; justify-content: space-between; align-items: center;
-      padding: 28px 64px;
-      background: linear-gradient(to bottom, rgba(3,3,10,0.92) 0%, transparent 100%);
+      padding: 32px 72px;
+      background: linear-gradient(to bottom, rgba(5,5,9,0.88) 0%, transparent 100%);
     }
-    .ah-logo {
-      font-family: 'Unbounded', sans-serif;
-      font-size: 1.05rem; font-weight: 900;
-      letter-spacing: 0.06em;
-      display: flex; align-items: center; gap: 10px;
-      opacity: 0; transform: translateX(-24px);
+    .lx-logo {
+      font-family: 'Syncopate', sans-serif;
+      font-size: 0.95rem; font-weight: 700;
+      letter-spacing: 0.28em; text-transform: uppercase;
+      display: flex; align-items: center; gap: 12px;
+      opacity: 0;
     }
-    .ah-logo-dot { width: 8px; height: 8px; background: var(--accent); border-radius: 50%; display: inline-block; }
-    .ah-nav-center { display: flex; gap: 40px; list-style: none; opacity: 0; }
-    .ah-nav-center a {
-      font-size: 0.73rem; letter-spacing: 0.16em; text-transform: uppercase;
+    .lx-logo-gem {
+      width: 7px; height: 7px;
+      background: var(--blue);
+      transform: rotate(45deg);
+      box-shadow: 0 0 12px rgba(46,181,255,0.8);
+      animation: lx-gem-pulse 3s ease-in-out infinite;
+    }
+    @keyframes lx-gem-pulse {
+      0%,100% { box-shadow: 0 0 12px rgba(46,181,255,0.8); }
+      50% { box-shadow: 0 0 28px rgba(46,181,255,1), 0 0 60px rgba(46,181,255,0.3); }
+    }
+    .lx-nav-links { display: flex; gap: 44px; list-style: none; opacity: 0; }
+    .lx-nav-links a {
+      font-family: 'Jost', sans-serif;
+      font-size: 0.7rem; letter-spacing: 0.22em; text-transform: uppercase;
       color: var(--dim); text-decoration: none;
-      transition: color 0.3s; position: relative; padding-bottom: 3px;
+      transition: color 0.3s; position: relative;
     }
-    .ah-nav-center a::after {
-      content: ''; position: absolute; left: 0; bottom: 0;
-      width: 0; height: 1px; background: var(--accent);
-      transition: width 0.35s cubic-bezier(0.4,0,0.2,1);
+    .lx-nav-links a::after {
+      content: ''; position: absolute; left: 0; bottom: -4px;
+      width: 0; height: 1px; background: var(--blue);
+      transition: width 0.4s cubic-bezier(.4,0,.2,1);
     }
-    .ah-nav-center a:hover { color: var(--white); }
-    .ah-nav-center a:hover::after { width: 100%; }
-    .ah-nav-right { display: flex; align-items: center; gap: 20px; opacity: 0; }
-    .ah-nav-tag {
-      font-size: 0.68rem; letter-spacing: 0.2em; text-transform: uppercase;
-      color: var(--accent); display: flex; align-items: center; gap: 8px;
+    .lx-nav-links a:hover { color: var(--white); }
+    .lx-nav-links a:hover::after { width: 100%; }
+    .lx-nav-right { display: flex; align-items: center; gap: 24px; opacity: 0; }
+    .lx-nav-status {
+      font-size: 0.62rem; letter-spacing: 0.24em; text-transform: uppercase;
+      color: var(--blue); display: flex; align-items: center; gap: 8px;
     }
-    .ah-blink { animation: ah-blink 1.4s step-end infinite; }
-    @keyframes ah-blink { 50% { opacity: 0; } }
-    .ah-nav-cta {
-      font-family: 'DM Sans', sans-serif;
-      font-size: 0.7rem; letter-spacing: 0.18em; text-transform: uppercase;
-      background: var(--accent); color: var(--bg);
-      border: none; padding: 10px 24px; cursor: pointer;
-      font-weight: 500; transition: transform 0.2s, background 0.3s;
-      clip-path: polygon(8px 0%, 100% 0%, calc(100% - 8px) 100%, 0% 100%);
+    .lx-status-dot {
+      width: 6px; height: 6px; background: var(--blue);
+      border-radius: 50%;
+      box-shadow: 0 0 8px var(--blue);
+      animation: lx-blink 2s ease-in-out infinite;
     }
-    .ah-nav-cta:hover { transform: translateY(-2px); background: var(--accent2); }
+    @keyframes lx-blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
 
-    /* ── HERO ── */
-    .ah-hero {
-      min-height: 100vh;
-      padding: 140px 64px 100px;
-      display: flex; flex-direction: column; justify-content: center;
-      position: relative; overflow: hidden;
-    }
-
-    /* Animated gradient orbs */
-    .ah-orb {
-      position: absolute; border-radius: 50%; pointer-events: none;
-      filter: blur(100px); opacity: 0;
-    }
-    .ah-orb-1 {
-      width: 600px; height: 600px;
-      background: radial-gradient(circle, rgba(255,62,94,0.18) 0%, transparent 65%);
-      top: -100px; right: -50px;
-      animation: ah-drift1 12s ease-in-out infinite alternate;
-    }
-    .ah-orb-2 {
-      width: 400px; height: 400px;
-      background: radial-gradient(circle, rgba(240,192,64,0.1) 0%, transparent 65%);
-      bottom: 100px; left: -80px;
-      animation: ah-drift2 15s ease-in-out infinite alternate;
-    }
-    .ah-orb-3 {
-      width: 300px; height: 300px;
-      background: radial-gradient(circle, rgba(62,130,255,0.12) 0%, transparent 65%);
-      top: 50%; right: 30%;
-      animation: ah-drift3 10s ease-in-out infinite alternate;
-    }
-    @keyframes ah-drift1 { from { transform: translate(0,0) scale(1); } to { transform: translate(40px, 60px) scale(1.1); } }
-    @keyframes ah-drift2 { from { transform: translate(0,0) scale(1); } to { transform: translate(-30px, -40px) scale(0.95); } }
-    @keyframes ah-drift3 { from { transform: translate(-50%, -50%) scale(1); } to { transform: translate(-50%, -50%) scale(1.2); } }
-
-    /* Horizontal scanning line */
-    .ah-scanline {
-      position: absolute; left: 0; right: 0; height: 1px;
-      background: linear-gradient(to right, transparent 0%, rgba(255,62,94,0.4) 30%, rgba(255,62,94,0.6) 50%, rgba(255,62,94,0.4) 70%, transparent 100%);
-      animation: ah-scan 6s linear infinite; opacity: 0.6;
-      pointer-events: none;
-    }
-    @keyframes ah-scan { from { top: 0; } to { top: 100%; } }
-
-    /* Grid */
-    .ah-grid {
-      position: absolute; inset: 0; pointer-events: none;
-      background-image:
-        linear-gradient(rgba(255,62,94,0.04) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255,62,94,0.04) 1px, transparent 1px);
-      background-size: 72px 72px;
-      mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, black 30%, transparent 100%);
-    }
-
-    /* Diagonal accent */
-    .ah-diag {
-      position: absolute; top: 0; right: 160px;
-      width: 1px; height: 100%;
-      background: linear-gradient(to bottom, transparent, rgba(255,62,94,0.15) 30%, rgba(255,62,94,0.15) 70%, transparent);
-      opacity: 0;
-    }
-    .ah-diag2 {
-      position: absolute; top: 0; right: 240px;
-      width: 1px; height: 60%;
-      background: linear-gradient(to bottom, transparent, rgba(240,192,64,0.08) 50%, transparent);
-      opacity: 0;
-    }
-
-    /* eyebrow label */
-    .ah-eyebrow {
-      display: inline-flex; align-items: center; gap: 14px;
-      font-size: 0.68rem; letter-spacing: 0.32em; text-transform: uppercase;
-      color: var(--accent); margin-bottom: 40px;
-      opacity: 0; transform: translateY(16px);
-    }
-    .ah-eyebrow-line { width: 40px; height: 1px; background: var(--accent); transform: scaleX(0); transform-origin: left; }
-    .ah-eyebrow-badge {
-      font-size: 0.6rem; letter-spacing: 0.2em; padding: 3px 10px;
-      border: 1px solid rgba(255,62,94,0.4);
-      border-radius: 2px; color: var(--accent);
-      background: rgba(255,62,94,0.06);
-    }
-
-    /* title */
-    .ah-title {
-      font-family: 'Unbounded', sans-serif;
-      font-size: clamp(3.5rem, 8.5vw, 10rem);
-      font-weight: 900;
-      line-height: 0.88;
-      letter-spacing: -0.04em;
-      position: relative; z-index: 2;
-    }
-    .ah-line { overflow: hidden; display: block; padding-bottom: 0.06em; }
-    .ah-line-inner { display: block; transform: translateY(110%); will-change: transform; }
-    .ah-outline {
-      -webkit-text-stroke: 1.5px rgba(255,62,94,0.6);
-      color: transparent;
+    /* ── MAGNETIC BUTTON ── */
+    .lx-mag-btn {
       position: relative;
+      font-family: 'Syncopate', sans-serif;
+      font-size: 0.58rem; letter-spacing: 0.28em; text-transform: uppercase;
+      color: var(--bg); background: var(--blue);
+      border: none; padding: 13px 28px; cursor: none;
+      font-weight: 700; overflow: hidden;
+      transition: background 0.3s;
+      clip-path: polygon(10px 0%,100% 0%,calc(100% - 10px) 100%,0% 100%);
     }
-    .ah-outline::after {
-      content: attr(data-text);
-      position: absolute; left: 0; top: 0;
-      -webkit-text-stroke: 0;
-      color: transparent;
-      background: linear-gradient(135deg, rgba(255,62,94,0.5), rgba(240,192,64,0.3));
-      -webkit-background-clip: text;
-      filter: blur(18px);
-      z-index: -1;
-    }
-
-    /* hero bottom row */
-    .ah-hero-foot {
-      display: grid; grid-template-columns: 1fr auto 1fr;
-      align-items: end; gap: 40px;
-      margin-top: 60px; padding-top: 48px;
-      border-top: 1px solid var(--border);
-      opacity: 0; transform: translateY(24px);
-    }
-    .ah-desc {
-      font-size: 0.9rem; line-height: 1.9; color: var(--dim);
-      font-weight: 300; max-width: 320px;
-      font-style: italic;
-    }
-    .ah-cta-group { display: flex; flex-direction: column; align-items: center; gap: 12px; }
-    .ah-scroll-indicator {
-      display: flex; flex-direction: column; align-items: center; gap: 8px;
-      font-size: 0.6rem; letter-spacing: 0.24em; text-transform: uppercase;
-      color: var(--dim);
-    }
-    .ah-scroll-line {
-      width: 1px; height: 48px;
-      background: linear-gradient(to bottom, var(--accent), transparent);
-      animation: ah-pulse-line 2s ease-in-out infinite;
-    }
-    @keyframes ah-pulse-line { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
-
-    .ah-btn-primary {
-      font-family: 'Unbounded', sans-serif;
-      font-size: 0.65rem; letter-spacing: 0.2em; text-transform: uppercase;
-      background: transparent; color: var(--white);
-      border: 1px solid rgba(255,62,94,0.5);
-      padding: 16px 42px; cursor: pointer;
-      position: relative; overflow: hidden;
-      transition: color 0.4s, border-color 0.4s;
-      clip-path: polygon(12px 0%, 100% 0%, calc(100% - 12px) 100%, 0% 100%);
-    }
-    .ah-btn-primary::before {
+    .lx-mag-btn::before {
       content: ''; position: absolute; inset: 0;
-      background: var(--accent);
+      background: var(--gold);
       transform: scaleX(0); transform-origin: left;
-      transition: transform 0.4s cubic-bezier(0.4,0,0.2,1);
+      transition: transform 0.45s cubic-bezier(.4,0,.2,1);
       z-index: 0;
     }
-    .ah-btn-primary:hover { color: var(--bg); border-color: var(--accent); }
-    .ah-btn-primary:hover::before { transform: scaleX(1); }
-    .ah-btn-primary span { position: relative; z-index: 1; }
-    .ah-btn-secondary {
-      font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase;
-      background: none; border: none; color: var(--dim); cursor: pointer;
-      display: flex; align-items: center; gap: 8px;
-      transition: color 0.3s, gap 0.3s;
-    }
-    .ah-btn-secondary:hover { color: var(--white); gap: 14px; }
+    .lx-mag-btn:hover::before { transform: scaleX(1); }
+    .lx-mag-btn span { position: relative; z-index: 1; }
 
-    .ah-stat-group { display: flex; gap: 32px; justify-content: flex-end; align-items: flex-end; }
-    .ah-stat { text-align: right; }
-    .ah-stat-num {
-      font-family: 'Unbounded', sans-serif;
-      font-size: 2rem; font-weight: 900;
-      line-height: 1;
-      background: linear-gradient(135deg, var(--white) 0%, rgba(238,234,226,0.5) 100%);
-      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    /* ── WEBGL CANVAS ── */
+    #lx-canvas {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      pointer-events: none; z-index: 0;
+      opacity: 0; transition: opacity 1.5s ease;
     }
-    .ah-stat-label { font-size: 0.62rem; letter-spacing: 0.22em; text-transform: uppercase; color: var(--dim); margin-top: 5px; }
+
+    /* ── VIDEO BG ── */
+    .lx-video-bg {
+      position: absolute; inset: 0; overflow: hidden; z-index: 0;
+    }
+    .lx-video-bg video {
+      position: absolute; top: 50%; left: 50%;
+      width: 100%; height: 100%;
+      object-fit: cover;
+      transform: translate(-50%,-50%);
+      opacity: 0.06;
+      filter: saturate(0) blur(2px);
+    }
+    .lx-video-overlay {
+      position: absolute; inset: 0;
+      background: linear-gradient(135deg, rgba(5,5,9,0.92) 0%, rgba(5,5,9,0.7) 50%, rgba(5,5,9,0.95) 100%);
+      z-index: 1;
+    }
+
+    /* ── HERO ── */
+    .lx-hero {
+      min-height: 100vh; position: relative;
+      padding: 160px 72px 100px;
+      display: flex; flex-direction: column; justify-content: center;
+      overflow: hidden;
+    }
+    .lx-hero-content { position: relative; z-index: 2; }
+
+    /* Orbs */
+    .lx-orb {
+      position: absolute; border-radius: 50%;
+      pointer-events: none; filter: blur(110px); opacity: 0;
+    }
+    .lx-orb-1 {
+      width: 700px; height: 700px;
+      background: radial-gradient(circle, rgba(46,181,255,0.12) 0%, transparent 65%);
+      top: -200px; right: -150px;
+      animation: lx-drift1 14s ease-in-out infinite alternate;
+    }
+    .lx-orb-2 {
+      width: 450px; height: 450px;
+      background: radial-gradient(circle, rgba(201,168,76,0.07) 0%, transparent 65%);
+      bottom: 0; left: -100px;
+      animation: lx-drift2 18s ease-in-out infinite alternate;
+    }
+    @keyframes lx-drift1 { from{transform:translate(0,0) scale(1)} to{transform:translate(50px,70px) scale(1.12)} }
+    @keyframes lx-drift2 { from{transform:translate(0,0)} to{transform:translate(-40px,-50px) scale(0.92)} }
+
+    /* Grid */
+    .lx-grid {
+      position: absolute; inset: 0; pointer-events: none; z-index: 1;
+      background-image:
+        linear-gradient(rgba(46,181,255,0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(46,181,255,0.025) 1px, transparent 1px);
+      background-size: 80px 80px;
+      mask-image: radial-gradient(ellipse 70% 70% at 50% 50%, black 20%, transparent 100%);
+    }
+
+    /* Horizontal rule decorative */
+    .lx-hr-deco {
+      position: absolute; left: 0; right: 0; height: 1px;
+      background: linear-gradient(to right, transparent, rgba(46,181,255,0.15) 30%, rgba(46,181,255,0.15) 70%, transparent);
+      z-index: 2;
+    }
+    .lx-hr-top { top: 130px; }
+    .lx-hr-bot { bottom: 80px; }
+
+    /* Vertical lines */
+    .lx-vline {
+      position: absolute; top: 0; bottom: 0; width: 1px;
+      background: linear-gradient(to bottom, transparent, rgba(46,181,255,0.08) 30%, rgba(46,181,255,0.08) 70%, transparent);
+      z-index: 2; opacity: 0;
+    }
+    .lx-vline-1 { right: 200px; }
+    .lx-vline-2 { right: 320px; }
+
+    /* Eyebrow */
+    .lx-eyebrow {
+      display: inline-flex; align-items: center; gap: 16px;
+      font-family: 'Syncopate', sans-serif;
+      font-size: 0.56rem; letter-spacing: 0.4em; text-transform: uppercase;
+      color: var(--blue); margin-bottom: 44px;
+      opacity: 0; transform: translateY(14px);
+    }
+    .lx-eyebrow-bar { width: 48px; height: 1px; background: var(--blue); transform: scaleX(0); transform-origin: left; }
+    .lx-eyebrow-year {
+      padding: 3px 12px; border: 1px solid rgba(46,181,255,0.25);
+      border-radius: 1px; color: var(--dim);
+      font-size: 0.52rem;
+    }
+
+    /* Title */
+    .lx-title {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(4rem, 9.5vw, 11.5rem);
+      font-weight: 300; line-height: 0.9;
+      letter-spacing: -0.01em;
+      position: relative; z-index: 2;
+    }
+    .lx-title-bold { font-weight: 700; }
+    .lx-title-italic { font-style: italic; color: transparent; -webkit-text-stroke: 1px rgba(46,181,255,0.55); }
+    .lx-title-gold { color: var(--gold); font-weight: 600; }
+    .lx-line { overflow: hidden; display: block; padding-bottom: 0.04em; }
+    .lx-line-inner { display: block; transform: translateY(108%); will-change: transform; }
+
+    /* Hero foot */
+    .lx-hero-foot {
+      display: grid; grid-template-columns: 1fr 1fr 1fr;
+      align-items: end; gap: 48px;
+      margin-top: 72px; padding-top: 44px;
+      border-top: 1px solid var(--border);
+      position: relative; z-index: 2;
+      opacity: 0; transform: translateY(22px);
+    }
+    .lx-desc {
+      font-family: 'Jost', sans-serif;
+      font-size: 0.88rem; line-height: 2; color: var(--dim);
+      font-weight: 200;
+    }
+    .lx-cta-col { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+    .lx-ghost-btn {
+      font-family: 'Syncopate', sans-serif;
+      font-size: 0.55rem; letter-spacing: 0.28em; text-transform: uppercase;
+      background: none; border: 1px solid rgba(46,181,255,0.2);
+      color: var(--dim); padding: 11px 28px; cursor: none;
+      transition: color 0.3s, border-color 0.3s;
+    }
+    .lx-ghost-btn:hover { color: var(--blue); border-color: rgba(46,181,255,0.5); }
+    .lx-scroll-hint {
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+      font-family: 'Syncopate', sans-serif;
+      font-size: 0.45rem; letter-spacing: 0.32em; text-transform: uppercase;
+      color: var(--dim2);
+    }
+    .lx-scroll-pip {
+      width: 1px; height: 56px;
+      background: linear-gradient(to bottom, var(--blue), transparent);
+      animation: lx-scrollpip 2.2s ease-in-out infinite;
+    }
+    @keyframes lx-scrollpip { 0%{transform:scaleY(0);transform-origin:top} 50%{transform:scaleY(1);transform-origin:top} 50.01%{transform-origin:bottom} 100%{transform:scaleY(0);transform-origin:bottom} }
+
+    .lx-stats-col { display: flex; gap: 28px; justify-content: flex-end; align-items: flex-end; }
+    .lx-stat { text-align: right; }
+    .lx-stat-num {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 2.6rem; font-weight: 700; line-height: 1;
+      color: var(--white);
+    }
+    .lx-stat-label { font-size: 0.58rem; letter-spacing: 0.28em; text-transform: uppercase; color: var(--dim2); margin-top: 6px; font-family: 'Syncopate', sans-serif; }
 
     /* ── TICKER ── */
-    .ah-ticker {
-      position: relative; overflow: hidden;
-      padding: 14px 0;
+    .lx-ticker {
       border-top: 1px solid var(--border);
       border-bottom: 1px solid var(--border);
-      background: rgba(255,62,94,0.025);
+      padding: 16px 0; overflow: hidden; position: relative;
+      background: rgba(46,181,255,0.015);
     }
-    .ah-ticker::before, .ah-ticker::after {
-      content: ''; position: absolute; top: 0; bottom: 0; width: 80px; z-index: 2;
+    .lx-ticker::before, .lx-ticker::after {
+      content: ''; position: absolute; top: 0; bottom: 0; width: 100px; z-index: 2;
     }
-    .ah-ticker::before { left: 0; background: linear-gradient(to right, var(--bg), transparent); }
-    .ah-ticker::after { right: 0; background: linear-gradient(to left, var(--bg), transparent); }
-    .ah-ticker-track { display: flex; white-space: nowrap; animation: ah-ticker 22s linear infinite; }
-    .ah-ticker-item { font-size: 0.62rem; letter-spacing: 0.3em; text-transform: uppercase; color: var(--dim); padding: 0 44px; flex-shrink: 0; }
-    .ah-ticker-item b { color: var(--accent); font-weight: 400; }
-    @keyframes ah-ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+    .lx-ticker::before { left: 0; background: linear-gradient(to right, var(--bg), transparent); }
+    .lx-ticker::after  { right: 0; background: linear-gradient(to left, var(--bg), transparent); }
+    .lx-ticker-track { display: flex; white-space: nowrap; animation: lx-tick 25s linear infinite; }
+    .lx-ticker-item { padding: 0 48px; flex-shrink: 0; display: inline-flex; align-items: center; gap: 16px; }
+    .lx-ticker-word { font-family: 'Syncopate', sans-serif; font-size: 0.6rem; letter-spacing: 0.32em; text-transform: uppercase; color: var(--dim2); }
+    .lx-ticker-gem { width: 4px; height: 4px; background: var(--blue); transform: rotate(45deg); opacity: 0.6; }
+    @keyframes lx-tick { from{transform:translateX(0)} to{transform:translateX(-50%)} }
+
+    /* ── WORK/HORIZONTAL SCROLL ── */
+    .lx-hscroll-section { position: relative; }
+    .lx-hscroll-sticky {
+      position: sticky; top: 0;
+      height: 100vh; overflow: hidden;
+      display: flex; align-items: center;
+    }
+    .lx-hscroll-track {
+      display: flex; gap: 2px;
+      will-change: transform;
+    }
+    .lx-work-intro {
+      width: 50vw; min-width: 50vw; height: 100vh;
+      display: flex; flex-direction: column; justify-content: center;
+      padding: 0 72px; flex-shrink: 0;
+    }
+    .lx-section-kicker {
+      font-family: 'Syncopate', sans-serif;
+      font-size: 0.56rem; letter-spacing: 0.4em; text-transform: uppercase;
+      color: var(--blue); margin-bottom: 28px;
+      display: flex; align-items: center; gap: 14px;
+    }
+    .lx-kicker-line { width: 32px; height: 1px; background: var(--blue); }
+    .lx-section-title {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(2.5rem, 4.5vw, 5rem);
+      font-weight: 300; letter-spacing: -0.01em; line-height: 1.05;
+    }
+    .lx-section-title em { font-style: italic; color: var(--blue); }
+    .lx-work-card {
+      width: 360px; min-width: 360px; height: 520px;
+      position: relative; overflow: hidden;
+      border: 1px solid var(--border); flex-shrink: 0;
+      background: var(--surface);
+      transition: border-color 0.4s;
+    }
+    .lx-work-card:hover { border-color: rgba(46,181,255,0.25); }
+    .lx-work-card-bg {
+      position: absolute; inset: 0;
+      background-size: cover; background-position: center;
+      filter: saturate(0.3) brightness(0.35);
+      transition: filter 0.6s, transform 0.6s;
+    }
+    .lx-work-card:hover .lx-work-card-bg {
+      filter: saturate(0.5) brightness(0.45);
+      transform: scale(1.04);
+    }
+    .lx-work-card-overlay {
+      position: absolute; inset: 0;
+      background: linear-gradient(to top, rgba(5,5,9,0.95) 0%, rgba(5,5,9,0.3) 50%, transparent 100%);
+    }
+    .lx-work-card-content {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      padding: 36px 32px;
+    }
+    .lx-work-tag {
+      font-family: 'Syncopate', sans-serif;
+      font-size: 0.5rem; letter-spacing: 0.3em; text-transform: uppercase;
+      color: var(--blue); margin-bottom: 12px;
+    }
+    .lx-work-title {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.8rem; font-weight: 600; line-height: 1.1;
+    }
+    .lx-work-year { font-size: 0.7rem; color: var(--dim2); margin-top: 8px; }
+    .lx-work-arrow {
+      position: absolute; top: 28px; right: 28px;
+      width: 36px; height: 36px;
+      border: 1px solid rgba(46,181,255,0.2);
+      display: flex; align-items: center; justify-content: center;
+      opacity: 0; transform: translateY(8px);
+      transition: opacity 0.3s, transform 0.3s, border-color 0.3s;
+    }
+    .lx-work-card:hover .lx-work-arrow { opacity: 1; transform: translateY(0); border-color: rgba(46,181,255,0.5); }
+
+    /* ── TESTIMONIALS ── */
+    .lx-testimonials { padding: 130px 72px; position: relative; }
+    .lx-test-grid {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 2px; margin-top: 72px;
+    }
+    .lx-test-card {
+      padding: 52px 48px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      opacity: 0; transform: translateY(36px);
+      transition: background 0.4s, border-color 0.4s;
+      position: relative; overflow: hidden;
+    }
+    .lx-test-card::before {
+      content: '"';
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 8rem; font-weight: 700;
+      color: rgba(46,181,255,0.06);
+      position: absolute; top: -10px; left: 24px;
+      line-height: 1; pointer-events: none;
+    }
+    .lx-test-card:hover { background: rgba(46,181,255,0.03); border-color: rgba(46,181,255,0.15); }
+    .lx-test-stars { display: flex; gap: 4px; margin-bottom: 24px; }
+    .lx-test-star { color: var(--gold); font-size: 0.8rem; }
+    .lx-test-quote {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.25rem; font-weight: 300;
+      line-height: 1.7; color: rgba(242,239,232,0.8);
+      font-style: italic; margin-bottom: 32px;
+    }
+    .lx-test-author { display: flex; align-items: center; gap: 16px; }
+    .lx-test-avatar {
+      width: 42px; height: 42px; border-radius: 50%;
+      border: 1px solid rgba(46,181,255,0.2);
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1rem; font-weight: 600;
+      color: var(--blue); background: rgba(46,181,255,0.06);
+    }
+    .lx-test-name { font-size: 0.82rem; font-weight: 400; }
+    .lx-test-role { font-size: 0.68rem; color: var(--dim2); letter-spacing: 0.1em; margin-top: 2px; }
 
     /* ── FEATURES ── */
-    .ah-features { padding: 120px 64px; position: relative; }
-    .ah-feat-header { margin-bottom: 80px; opacity: 0; transform: translateY(30px); }
-    .ah-feat-kicker {
-      display: inline-flex; align-items: center; gap: 12px;
-      font-size: 0.65rem; letter-spacing: 0.3em; text-transform: uppercase;
-      color: var(--accent); margin-bottom: 24px;
+    .lx-features { padding: 130px 72px; }
+    .lx-feat-grid {
+      display: grid; grid-template-columns: repeat(12, 1fr);
+      gap: 2px; margin-top: 72px;
     }
-    .ah-feat-kicker-num {
-      font-family: 'Unbounded', sans-serif;
-      font-size: 0.6rem; color: var(--dim);
-      border: 1px solid var(--border); padding: 2px 8px; border-radius: 2px;
-    }
-    .ah-feat-headline {
-      font-family: 'Unbounded', sans-serif;
-      font-size: clamp(2rem, 4vw, 3.8rem);
-      font-weight: 900; letter-spacing: -0.03em;
-      line-height: 1.05;
-      display: flex; flex-wrap: wrap; gap: 0 20px;
-      align-items: baseline;
-    }
-    .ah-feat-headline em {
-      font-style: normal;
-      -webkit-text-stroke: 1px rgba(255,62,94,0.5);
-      color: transparent;
-    }
-
-    /* Masonry-style grid */
-    .ah-feat-grid {
-      display: grid;
-      grid-template-columns: repeat(12, 1fr);
-      grid-template-rows: auto auto;
-      gap: 2px;
-    }
-    .ah-card {
-      background: var(--card-bg);
+    .lx-feat-card {
+      padding: 48px 40px;
       border: 1px solid var(--border);
-      padding: 44px 40px;
-      opacity: 0; transform: translateY(40px);
-      position: relative; overflow: hidden;
+      background: var(--surface);
+      opacity: 0; transform: translateY(36px);
       transition: background 0.4s, border-color 0.4s;
-      cursor: default;
+      position: relative; overflow: hidden;
     }
-    .ah-card::after {
-      content: ''; position: absolute; inset: 0;
-      background: linear-gradient(135deg, rgba(255,62,94,0.05) 0%, transparent 60%);
-      opacity: 0; transition: opacity 0.4s;
+    .lx-feat-card::after {
+      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
+      background: linear-gradient(to right, transparent, var(--blue), transparent);
+      transform: scaleX(0); transition: transform 0.5s;
     }
-    .ah-card:hover { background: rgba(255,62,94,0.04); border-color: rgba(255,62,94,0.2); }
-    .ah-card:hover::after { opacity: 1; }
-    .ah-card-1 { grid-column: 1 / 8; }
-    .ah-card-2 { grid-column: 8 / 13; }
-    .ah-card-3 { grid-column: 1 / 5; }
-    .ah-card-4 { grid-column: 5 / 9; }
-    .ah-card-5 { grid-column: 9 / 13; background: rgba(255,62,94,0.05); border-color: rgba(255,62,94,0.15); }
-
-    .ah-card-num {
-      font-family: 'Unbounded', sans-serif;
-      font-size: 0.6rem; color: var(--dim); letter-spacing: 0.2em;
-      margin-bottom: 20px;
-    }
-    .ah-card-icon {
-      width: 56px; height: 56px;
-      border: 1px solid var(--border); border-radius: 4px;
+    .lx-feat-card:hover { background: rgba(46,181,255,0.03); border-color: rgba(46,181,255,0.15); }
+    .lx-feat-card:hover::after { transform: scaleX(1); }
+    .lx-feat-c1 { grid-column: 1/7; }
+    .lx-feat-c2 { grid-column: 7/13; }
+    .lx-feat-c3 { grid-column: 1/5; }
+    .lx-feat-c4 { grid-column: 5/9; }
+    .lx-feat-c5 { grid-column: 9/13; }
+    .lx-feat-icon {
+      width: 52px; height: 52px;
+      border: 1px solid rgba(46,181,255,0.15);
       display: flex; align-items: center; justify-content: center;
-      font-size: 1.6rem; margin-bottom: 28px;
-      background: rgba(255,255,255,0.02);
+      font-size: 1.5rem; margin-bottom: 28px;
+      background: rgba(46,181,255,0.04);
     }
-    .ah-card-title {
-      font-family: 'Unbounded', sans-serif;
-      font-size: 1.15rem; font-weight: 700;
-      letter-spacing: -0.02em; margin-bottom: 16px;
+    .lx-feat-num {
+      font-family: 'Syncopate', sans-serif;
+      font-size: 0.5rem; letter-spacing: 0.3em;
+      color: var(--blue); margin-bottom: 18px;
     }
-    .ah-card-text { font-size: 0.87rem; line-height: 1.8; color: var(--dim); font-weight: 300; }
-    .ah-card-tag {
+    .lx-feat-title {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.5rem; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 14px;
+    }
+    .lx-feat-text { font-size: 0.85rem; line-height: 1.85; color: var(--dim); font-weight: 200; }
+    .lx-feat-tag {
       display: inline-block; margin-top: 20px;
-      font-size: 0.6rem; letter-spacing: 0.2em; text-transform: uppercase;
-      color: var(--accent); border: 1px solid rgba(255,62,94,0.2);
-      padding: 4px 12px; border-radius: 2px;
+      font-family: 'Syncopate', sans-serif;
+      font-size: 0.48rem; letter-spacing: 0.24em; text-transform: uppercase;
+      color: var(--blue); border: 1px solid rgba(46,181,255,0.18);
+      padding: 4px 12px;
     }
 
-    /* ── MARQUEE strip at bottom of features ── */
-    .ah-marquee-strip {
-      margin-top: 100px; padding: 20px 0;
+    /* ── PRICING ── */
+    .lx-pricing { padding: 130px 72px; }
+    .lx-price-grid {
+      display: grid; grid-template-columns: repeat(3,1fr);
+      gap: 2px; margin-top: 72px;
+    }
+    .lx-price-card {
+      padding: 52px 44px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      opacity: 0; transform: translateY(36px);
+      position: relative; overflow: hidden;
+      transition: border-color 0.4s;
+    }
+    .lx-price-card.featured {
+      border-color: rgba(46,181,255,0.3);
+      background: rgba(46,181,255,0.04);
+    }
+    .lx-price-card.featured::before {
+      content: 'Most Popular';
+      position: absolute; top: 0; right: 0;
+      font-family: 'Syncopate', sans-serif;
+      font-size: 0.45rem; letter-spacing: 0.28em; text-transform: uppercase;
+      background: var(--blue); color: var(--bg);
+      padding: 6px 16px;
+    }
+    .lx-price-tier {
+      font-family: 'Syncopate', sans-serif;
+      font-size: 0.58rem; letter-spacing: 0.3em; text-transform: uppercase;
+      color: var(--dim2); margin-bottom: 24px;
+    }
+    .lx-price-amount {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 4rem; font-weight: 700; line-height: 1;
+      color: var(--white); margin-bottom: 8px;
+    }
+    .lx-price-period { font-size: 0.72rem; color: var(--dim2); letter-spacing: 0.1em; margin-bottom: 36px; }
+    .lx-price-divider { height: 1px; background: var(--border); margin-bottom: 32px; }
+    .lx-price-feature {
+      display: flex; align-items: center; gap: 12px;
+      font-size: 0.83rem; color: var(--dim); margin-bottom: 14px;
+      font-weight: 200;
+    }
+    .lx-price-check { color: var(--blue); font-size: 0.7rem; }
+    .lx-price-btn {
+      width: 100%; margin-top: 36px;
+      font-family: 'Syncopate', sans-serif;
+      font-size: 0.55rem; letter-spacing: 0.28em; text-transform: uppercase;
+      padding: 14px 0; cursor: none;
+      border: 1px solid rgba(46,181,255,0.25);
+      background: transparent; color: var(--dim);
+      transition: color 0.3s, border-color 0.3s, background 0.3s;
+    }
+    .lx-price-btn:hover, .lx-price-card.featured .lx-price-btn {
+      background: var(--blue); color: var(--bg); border-color: var(--blue);
+    }
+
+    /* ── MARQUEE ── */
+    .lx-marquee {
+      padding: 28px 0; overflow: hidden;
       border-top: 1px solid var(--border);
-      overflow: hidden; display: flex; gap: 0;
     }
-    .ah-marquee-text {
-      font-family: 'Unbounded', sans-serif;
-      font-size: clamp(2.4rem, 5vw, 5rem);
-      font-weight: 900; letter-spacing: -0.03em;
-      white-space: nowrap;
-      animation: ah-marquee 16s linear infinite;
-      -webkit-text-stroke: 1px rgba(255,255,255,0.08);
+    .lx-marquee-inner { display: flex; animation: lx-marq 20s linear infinite; }
+    .lx-marquee-inner.rev { animation-direction: reverse; }
+    .lx-marquee-word {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(2.5rem, 5vw, 5.5rem);
+      font-weight: 300; white-space: nowrap; flex-shrink: 0;
+      padding: 0 32px;
+      -webkit-text-stroke: 1px rgba(255,255,255,0.07);
       color: transparent;
-      flex-shrink: 0;
     }
-    .ah-marquee-text span { color: var(--accent); -webkit-text-stroke: 0; }
-    @keyframes ah-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+    .lx-marquee-word.colored { color: var(--blue); -webkit-text-stroke: 0; opacity: 0.55; }
+    @keyframes lx-marq { from{transform:translateX(0)} to{transform:translateX(-50%)} }
 
     /* ── FOOTER ── */
-    .ah-footer {
-      padding: 48px 64px;
+    .lx-footer {
+      padding: 64px 72px;
       border-top: 1px solid var(--border);
-      display: flex; justify-content: space-between; align-items: center;
     }
-    .ah-footer-copy { font-size: 0.7rem; letter-spacing: 0.12em; color: var(--dim); }
-    .ah-footer-links { display: flex; gap: 28px; }
-    .ah-footer-links a { font-size: 0.68rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--dim); text-decoration: none; transition: color 0.3s; }
-    .ah-footer-links a:hover { color: var(--accent); }
+    .lx-footer-top {
+      display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr;
+      gap: 48px; padding-bottom: 52px;
+      border-bottom: 1px solid var(--border);
+    }
+    .lx-footer-brand { display: flex; flex-direction: column; gap: 16px; }
+    .lx-footer-logo {
+      font-family: 'Syncopate', sans-serif;
+      font-size: 0.85rem; letter-spacing: 0.28em;
+      font-weight: 700; display: flex; align-items: center; gap: 10px;
+    }
+    .lx-footer-tagline { font-size: 0.8rem; color: var(--dim); font-weight: 200; line-height: 1.7; max-width: 260px; }
+    .lx-footer-col-title {
+      font-family: 'Syncopate', sans-serif;
+      font-size: 0.5rem; letter-spacing: 0.3em; text-transform: uppercase;
+      color: var(--blue); margin-bottom: 20px;
+    }
+    .lx-footer-links { display: flex; flex-direction: column; gap: 12px; list-style: none; }
+    .lx-footer-links a { font-size: 0.8rem; color: var(--dim2); text-decoration: none; transition: color 0.3s; font-weight: 200; }
+    .lx-footer-links a:hover { color: var(--blue); }
+    .lx-footer-bottom {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-top: 32px;
+    }
+    .lx-footer-copy { font-size: 0.68rem; color: var(--dim2); letter-spacing: 0.12em; }
+    .lx-footer-socials { display: flex; gap: 20px; }
+    .lx-social-icon {
+      width: 34px; height: 34px;
+      border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.75rem; color: var(--dim2); text-decoration: none;
+      transition: color 0.3s, border-color 0.3s;
+    }
+    .lx-social-icon:hover { color: var(--blue); border-color: rgba(46,181,255,0.35); }
 
     /* ── RESPONSIVE ── */
-    @media (max-width: 900px) {
-      .ah-nav { padding: 20px 28px; }
-      .ah-nav-center { display: none; }
-      .ah-hero { padding: 110px 28px 80px; }
-      .ah-hero-foot { grid-template-columns: 1fr; gap: 36px; }
-      .ah-stat-group { justify-content: flex-start; }
-      .ah-features { padding: 80px 28px; }
-      .ah-feat-grid { grid-template-columns: 1fr; }
-      .ah-card-1, .ah-card-2, .ah-card-3, .ah-card-4, .ah-card-5 { grid-column: 1 / -1; }
-      .ah-footer { flex-direction: column; gap: 20px; text-align: center; padding: 40px 28px; }
-      .ah-diag, .ah-diag2 { display: none; }
+    @media (max-width: 960px) {
+      .lx-nav { padding: 22px 28px; }
+      .lx-nav-links { display: none; }
+      .lx-hero { padding: 130px 28px 80px; }
+      .lx-hero-foot { grid-template-columns: 1fr; gap: 32px; }
+      .lx-stats-col { justify-content: flex-start; }
+      .lx-testimonials, .lx-features, .lx-pricing { padding: 80px 28px; }
+      .lx-test-grid { grid-template-columns: 1fr; }
+      .lx-feat-grid { grid-template-columns: 1fr; }
+      .lx-feat-c1,.lx-feat-c2,.lx-feat-c3,.lx-feat-c4,.lx-feat-c5 { grid-column: 1/-1; }
+      .lx-price-grid { grid-template-columns: 1fr; }
+      .lx-footer { padding: 48px 28px; }
+      .lx-footer-top { grid-template-columns: 1fr 1fr; }
+      .lx-work-intro { width: 90vw; min-width: 90vw; padding: 0 28px; }
+      .lx-vline-1, .lx-vline-2 { display: none; }
     }
   `;
-  document.head.appendChild(style);
+  document.head.appendChild(s);
 };
 
-const TICKER_ITEMS = ["Full Stack","UI Design","Motion","Performance","TypeScript","Next.js","React","Animations","Tailwind","Three.js","Node","GraphQL"];
-const FEATURES_DATA = [
-  { num: "01", icon: "⚡", title: "Lightning Fast Dev", text: "Accelerate your workflow with battle-tested patterns, zero-config setups, and production-grade boilerplates that get you to market 3x faster.", tag: "Performance", large: true },
-  { num: "02", icon: "🎨", title: "Design Systems", text: "Cohesive visual languages built from atoms to organisms. Every token, every component — scalable and maintainable.", tag: "Design" },
-  { num: "03", icon: "🔒", title: "Type-Safe", text: "End-to-end TypeScript with strict configs and runtime validations.", tag: "Safety" },
-  { num: "04", icon: "📐", title: "Responsive First", text: "Mobile-native layouts with fluid typography and adaptive components.", tag: "Layout" },
-  { num: "05", icon: "🚀", title: "Deploy Anywhere", text: "One command deploys to edge, serverless, or container environments.", tag: "Infra" },
-];
-const STATS_DATA = [
-  { id: "ah-s1", label: "Projects", end: 50, suffix: "+" },
-  { id: "ah-s2", label: "Clients", end: 120, suffix: "+" },
-  { id: "ah-s3", label: "Satisfaction", end: 99, suffix: "%" },
+/* ─────────────────────────────────────────
+   DATA
+───────────────────────────────────────── */
+const TICKER_WORDS = ["Luxury Design","Web Development","Motion","TypeScript","Next.js","React","Strategy","Branding","Three.js","GSAP","Node.js","UX Research"];
+
+const WORK_CARDS = [
+  { tag: "Brand Identity", title: "Meridian Finance Group", year: "2024", bg: "linear-gradient(135deg,#0a0a18,#0d1a2e)" },
+  { tag: "Web Experience", title: "Soleil Luxury Hotels", year: "2024", bg: "linear-gradient(135deg,#0e0a08,#1a1006)" },
+  { tag: "Product Design", title: "Apex Investment Platform", year: "2023", bg: "linear-gradient(135deg,#080812,#100818)" },
+  { tag: "E-Commerce", title: "Noir Fashion House", year: "2023", bg: "linear-gradient(135deg,#0a0a0a,#141414)" },
 ];
 
-export default function AnimatedHero() {
+const FEATURES_DATA = [
+  { num: "01", icon: "⚡", cls: "lx-feat-c1", title: "Precision Engineering", text: "We architect web systems with surgical precision — from atomic components to distributed infrastructure. Every line of code is intentional, every architecture decision deliberate.", tag: "Development" },
+  { num: "02", icon: "🎨", cls: "lx-feat-c2", title: "Luxury Design Systems", text: "Cohesive visual languages that breathe exclusivity. Every token, every typeface, every shadow — crafted to communicate refinement at every touchpoint.", tag: "Design" },
+  { num: "03", icon: "🔐", cls: "lx-feat-c3", title: "Enterprise Security", text: "End-to-end encryption, OAuth 2.0, RBAC, and SOC 2 compliance baked into every solution.", tag: "Security" },
+  { num: "04", icon: "📐", cls: "lx-feat-c4", title: "Responsive Excellence", text: "Fluid, adaptive layouts that maintain luxury integrity across every device and viewport.", tag: "Layout" },
+  { num: "05", icon: "🚀", cls: "lx-feat-c5", title: "Global Edge Deploy", text: "Zero-downtime deployments to 300+ edge nodes worldwide with sub-50ms response times.", tag: "Infra" },
+];
+
+const TESTIMONIALS = [
+  { quote: "Working with this studio transformed our digital presence entirely. The attention to detail and level of craft they bring is unlike anything we've experienced. Our conversion rate increased by 340% within 60 days.", name: "Alexandra Chen", role: "CEO, Meridian Finance Group", initial: "A" },
+  { quote: "The motion design and interactive experience they built for our hotel group perfectly captures the essence of luxury. Guests frequently comment on how the website made them feel before they even arrived.", name: "Marcus Fontaine", role: "CMO, Soleil Hotels", initial: "M" },
+  { quote: "Exceptional technical execution paired with a genuine understanding of luxury brand positioning. Rare and invaluable in today's market — the project was delivered ahead of schedule.", name: "Isabelle Durant", role: "Founder, Noir Fashion House", initial: "I" },
+  { quote: "From the initial brief to final delivery, every interaction reflected their commitment to excellence. Our platform handles 2M+ users daily without a single incident since launch.", name: "James Whitfield", role: "CTO, Apex Investments", initial: "J" },
+];
+
+const PRICING_DATA = [
+  {
+    tier: "Essentials", amount: "$4,800", period: "/ project",
+    features: ["5-page luxury website","Custom design system","GSAP animations","Mobile responsive","30-day support"],
+    featured: false,
+  },
+  {
+    tier: "Signature", amount: "$12,500", period: "/ project",
+    features: ["12-page full experience","WebGL / Three.js effects","Horizontal scroll sections","CMS integration","90-day priority support","Performance guarantee"],
+    featured: true,
+  },
+  {
+    tier: "Bespoke", amount: "Custom", period: "/ engagement",
+    features: ["Unlimited scope","Dedicated senior team","White-glove service","Brand strategy included","12-month retainer option","SLA guarantee"],
+    featured: false,
+  },
+];
+
+const STATS_DATA = [
+  { id: "lx-s1", label: "Projects", end: 50, suffix: "+" },
+  { id: "lx-s2", label: "Clients", end: 120, suffix: "+" },
+  { id: "lx-s3", label: "Satisfaction", end: 99, suffix: "%" },
+];
+
+/* ─────────────────────────────────────────
+   COMPONENT
+───────────────────────────────────────── */
+export default function LuxuryHero() {
+  const [loaded, setLoaded] = useState(false);
+  const [progress, setProgress] = useState(0);
   const [gsapReady, setGsapReady] = useState(false);
   const animRan = useRef(false);
   const cursorRef = useRef<HTMLDivElement>(null);
   const ringRef = useRef<HTMLDivElement>(null);
-  const mouseRef = useRef({ x: 0, y: 0 });
-  const ringPos = useRef({ x: 0, y: 0 });
-  const rafRef = useRef<number>(0);
+  const cursorTextRef = useRef<HTMLDivElement>(null);
+  const mouse = useRef({ x: 0, y: 0 });
+  const ring = useRef({ x: 0, y: 0 });
+  const raf = useRef(0);
+  const hscrollRef = useRef<HTMLDivElement>(null);
+  const htrackRef = useRef<HTMLDivElement>(null);
 
+  /* Preloader */
   useEffect(() => {
     injectFonts();
     injectStyles();
-    loadGSAP().then(() => setGsapReady(true));
+    let p = 0;
+    const iv = setInterval(() => {
+      p += Math.random() * 18;
+      if (p >= 100) { p = 100; clearInterval(iv); setTimeout(() => setLoaded(true), 300); }
+      setProgress(Math.min(p, 100));
+    }, 120);
+    Promise.all([loadGSAP(), loadThree()]).then(() => setGsapReady(true));
 
-    // Custom cursor
+    /* Cursor RAF */
     const onMove = (e: MouseEvent) => {
-      mouseRef.current = { x: e.clientX, y: e.clientY };
+      mouse.current = { x: e.clientX, y: e.clientY };
       if (cursorRef.current) {
         cursorRef.current.style.left = e.clientX + "px";
         cursorRef.current.style.top = e.clientY + "px";
       }
     };
     const tick = () => {
-      ringPos.current.x += (mouseRef.current.x - ringPos.current.x) * 0.12;
-      ringPos.current.y += (mouseRef.current.y - ringPos.current.y) * 0.12;
+      ring.current.x += (mouse.current.x - ring.current.x) * 0.1;
+      ring.current.y += (mouse.current.y - ring.current.y) * 0.1;
       if (ringRef.current) {
-        ringRef.current.style.left = ringPos.current.x + "px";
-        ringRef.current.style.top = ringPos.current.y + "px";
+        ringRef.current.style.left = ring.current.x + "px";
+        ringRef.current.style.top = ring.current.y + "px";
       }
-      rafRef.current = requestAnimationFrame(tick);
+      raf.current = requestAnimationFrame(tick);
     };
     window.addEventListener("mousemove", onMove);
-    rafRef.current = requestAnimationFrame(tick);
+    raf.current = requestAnimationFrame(tick);
+
+    /* Magnetic hover on buttons */
+    const onMouseEnterBtn = (e: Event) => {
+      const el = e.currentTarget as HTMLElement;
+      el.addEventListener("mousemove", (ev: MouseEvent) => {
+        const r = el.getBoundingClientRect();
+        const x = ev.clientX - r.left - r.width / 2;
+        const y = ev.clientY - r.top - r.height / 2;
+        el.style.transform = `translate(${x * 0.35}px, ${y * 0.35}px)`;
+      });
+      if (cursorTextRef.current) cursorTextRef.current.style.opacity = "1";
+    };
+    const onMouseLeaveBtn = (e: Event) => {
+      const el = e.currentTarget as HTMLElement;
+      el.style.transform = "";
+      if (cursorTextRef.current) cursorTextRef.current.style.opacity = "0";
+    };
+    const attachMag = () => {
+      document.querySelectorAll(".lx-mag-btn, .lx-ghost-btn, .lx-price-btn, .lx-nav-cta-btn").forEach(btn => {
+        btn.addEventListener("mouseenter", onMouseEnterBtn);
+        btn.addEventListener("mouseleave", onMouseLeaveBtn);
+      });
+    };
+    setTimeout(attachMag, 1000);
+
     return () => {
       window.removeEventListener("mousemove", onMove);
-      cancelAnimationFrame(rafRef.current);
+      cancelAnimationFrame(raf.current);
     };
   }, []);
 
+  /* WebGL Three.js particle field */
   useEffect(() => {
-    if (!gsapReady || animRan.current) return;
+    if (!gsapReady) return;
+    const THREE = (window as any).THREE;
+    if (!THREE) return;
+    const canvas = document.getElementById("lx-canvas") as HTMLCanvasElement;
+    if (!canvas) return;
+
+    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(60, canvas.clientWidth / canvas.clientHeight, 0.1, 100);
+    camera.position.z = 3;
+
+    renderer.setSize(canvas.clientWidth, canvas.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+    // Particle geometry
+    const count = 2200;
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      positions[i * 3] = (Math.random() - 0.5) * 12;
+      positions[i * 3 + 1] = (Math.random() - 0.5) * 10;
+      positions[i * 3 + 2] = (Math.random() - 0.5) * 6;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.PointsMaterial({ color: 0x2eb5ff, size: 0.022, transparent: true, opacity: 0.55 });
+    const particles = new THREE.Points(geo, mat);
+    scene.add(particles);
+
+    // Subtle connecting lines
+    const lineMat = new THREE.LineBasicMaterial({ color: 0x2eb5ff, transparent: true, opacity: 0.04 });
+    for (let i = 0; i < 60; i++) {
+      const pts = [
+        new THREE.Vector3((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 4),
+        new THREE.Vector3((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 4),
+      ];
+      const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
+      scene.add(new THREE.Line(lineGeo, lineMat));
+    }
+
+    canvas.style.opacity = "0.7";
+    let animId: number;
+    const animate = () => {
+      animId = requestAnimationFrame(animate);
+      particles.rotation.y += 0.0003;
+      particles.rotation.x += 0.00015;
+      renderer.render(scene, camera);
+    };
+    animate();
+
+    const onResize = () => {
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    };
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      cancelAnimationFrame(animId);
+      renderer.dispose();
+    };
+  }, [gsapReady]);
+
+  /* GSAP Animations */
+  useEffect(() => {
+    if (!gsapReady || !loaded || animRan.current) return;
     animRan.current = true;
     const gsap = (window as any).gsap;
+    const ST = (window as any).ScrollTrigger;
 
-    // Orbs fade in
-    gsap.to(".ah-orb", { opacity: 1, duration: 2.5, stagger: 0.3, ease: "power2.out" });
-    // Diagonals
-    gsap.to(".ah-diag, .ah-diag2", { opacity: 1, duration: 2, delay: 0.5 });
+    /* Orbs */
+    gsap.to(".lx-orb", { opacity: 1, duration: 3, stagger: 0.4, ease: "power2.out", delay: 0.3 });
+    gsap.to(".lx-vline-1, .lx-vline-2", { opacity: 1, duration: 2, delay: 0.8 });
+    gsap.to(".lx-eyebrow-bar", { scaleX: 1, duration: 1, delay: 0.5, ease: "power3.out" });
 
-    // Eyebrow line
-    gsap.to(".ah-eyebrow-line", { scaleX: 1, duration: 0.8, delay: 0.3, ease: "power3.out" });
+    /* Preloader logo */
+    gsap.to(".lx-pre-logo", { opacity: 1, y: 0, duration: 0.5 });
 
-    // Master intro timeline
-    const tl = gsap.timeline({ defaults: { ease: "power4.out" } });
-    tl.to(".ah-logo",        { opacity: 1, x: 0, duration: 0.7, delay: 0.2 })
-      .to(".ah-nav-center",  { opacity: 1, y: 0, duration: 0.6 }, "-=0.4")
-      .to(".ah-nav-right",   { opacity: 1, y: 0, duration: 0.6 }, "-=0.4")
-      .to(".ah-eyebrow",     { opacity: 1, y: 0, duration: 0.7 }, "-=0.3")
-      .to(".ah-line-inner",  { y: 0, duration: 1.2, stagger: 0.12, ease: "expo.out" }, "-=0.4")
-      .to(".ah-hero-foot",   { opacity: 1, y: 0, duration: 0.9 }, "-=0.6");
+    /* Intro TL */
+    const tl = gsap.timeline({ defaults: { ease: "power4.out" }, delay: 0.2 });
+    tl.to(".lx-logo",       { opacity: 1, x: 0, duration: 0.8 })
+      .to(".lx-nav-links",  { opacity: 1, y: 0, duration: 0.6 }, "-=0.5")
+      .to(".lx-nav-right",  { opacity: 1, y: 0, duration: 0.6 }, "-=0.5")
+      .to(".lx-eyebrow",    { opacity: 1, y: 0, duration: 0.7 }, "-=0.4")
+      .to(".lx-line-inner", { y: 0, duration: 1.4, stagger: 0.13, ease: "expo.out" }, "-=0.5")
+      .to(".lx-hero-foot",  { opacity: 1, y: 0, duration: 1 }, "-=0.7");
 
-    // Counter animation
+    /* Stat counters */
     STATS_DATA.forEach(({ id, end, suffix }) => {
       const node = document.getElementById(id);
       if (!node) return;
       const obj = { v: 0 };
-      gsap.to(obj, {
-        v: end, duration: 2.2, delay: 1.6, ease: "power2.out",
-        onUpdate() { node.textContent = Math.round(obj.v) + suffix; }
-      });
+      gsap.to(obj, { v: end, duration: 2.5, delay: 1.8, ease: "power2.out",
+        onUpdate() { node.textContent = Math.round(obj.v) + suffix; } });
       node.textContent = "0" + suffix;
     });
 
-    // Features on scroll
-    gsap.to(".ah-feat-header", {
-      scrollTrigger: { trigger: ".ah-features", start: "top 82%" },
-      opacity: 1, y: 0, duration: 0.9, ease: "power3.out"
-    });
+    /* Horizontal scroll */
+    const htrack = htrackRef.current;
+    const hscroll = hscrollRef.current;
+    if (htrack && hscroll) {
+      const totalWidth = htrack.scrollWidth - window.innerWidth;
+      gsap.to(htrack, {
+        x: -totalWidth,
+        ease: "none",
+        scrollTrigger: {
+          trigger: hscroll,
+          start: "top top",
+          end: () => "+=" + (totalWidth + window.innerWidth),
+          scrub: 1.2,
+          pin: true,
+          anticipatePin: 1,
+        }
+      });
+    }
 
-    document.querySelectorAll(".ah-card").forEach((card, i) => {
-      gsap.to(card, {
-        scrollTrigger: { trigger: card, start: "top 88%" },
-        opacity: 1, y: 0, duration: 0.9,
-        delay: i * 0.08, ease: "expo.out"
+    /* Testimonials */
+    document.querySelectorAll(".lx-test-card").forEach((el, i) => {
+      gsap.to(el, {
+        scrollTrigger: { trigger: el, start: "top 88%" },
+        opacity: 1, y: 0, duration: 1, delay: i * 0.1, ease: "expo.out"
       });
     });
 
-    // Parallax on title
-    gsap.to(".ah-title", {
-      scrollTrigger: { trigger: ".ah-hero", scrub: 2 },
-      y: -90, ease: "none"
-    });
-    gsap.to(".ah-orb-1", {
-      scrollTrigger: { trigger: ".ah-hero", scrub: 3 },
-      y: 120, ease: "none"
+    /* Feature cards */
+    document.querySelectorAll(".lx-feat-card").forEach((el, i) => {
+      gsap.to(el, {
+        scrollTrigger: { trigger: el, start: "top 88%" },
+        opacity: 1, y: 0, duration: 1, delay: i * 0.08, ease: "expo.out"
+      });
     });
 
-  }, [gsapReady]);
+    /* Pricing cards */
+    document.querySelectorAll(".lx-price-card").forEach((el, i) => {
+      gsap.to(el, {
+        scrollTrigger: { trigger: el, start: "top 88%" },
+        opacity: 1, y: 0, duration: 1, delay: i * 0.12, ease: "expo.out"
+      });
+    });
 
-  const tickerDupe = [...TICKER_ITEMS, ...TICKER_ITEMS, ...TICKER_ITEMS, ...TICKER_ITEMS];
+    /* Section headers */
+    gsap.utils.toArray(".lx-section-title, .lx-feat-header-wrap, .lx-pricing-header-wrap").forEach((el: any) => {
+      gsap.from(el, {
+        scrollTrigger: { trigger: el, start: "top 85%" },
+        opacity: 0, y: 30, duration: 1, ease: "power3.out"
+      });
+    });
+
+    /* Parallax title */
+    gsap.to(".lx-title", {
+      scrollTrigger: { trigger: ".lx-hero", scrub: 2 },
+      y: -100, ease: "none"
+    });
+    gsap.to(".lx-orb-1", {
+      scrollTrigger: { trigger: ".lx-hero", scrub: 3 },
+      y: 140, ease: "none"
+    });
+
+  }, [gsapReady, loaded]);
+
+  const tickerDupe = [...TICKER_WORDS, ...TICKER_WORDS, ...TICKER_WORDS];
 
   return (
-    <div className="ah-root">
-      {/* Cursor */}
-      <div className="ah-cursor" ref={cursorRef} />
-      <div className="ah-cursor-ring" ref={ringRef} />
-      <div className="ah-noise" />
-
-      {/* NAV */}
-      <nav className="ah-nav">
-        <div className="ah-logo">
-          <span className="ah-logo-dot" />
-          BRAND<span style={{ color: "var(--accent)" }}>.</span>
+    <>
+      {/* ── PRELOADER ── */}
+      {!loaded && (
+        <div className="lx-preloader">
+          <div className="lx-pre-logo">Atelier Studio</div>
+          <div className="lx-pre-bar-wrap">
+            <div className="lx-pre-bar" style={{ width: progress + "%" }} />
+          </div>
+          <div className="lx-pre-count">{Math.round(progress).toString().padStart(3, "0")}</div>
         </div>
-        <ul className="ah-nav-center">
-          {["Work","Studio","Services","Journal"].map(l => (
-            <li key={l}><a href="#">{l}</a></li>
-          ))}
-        </ul>
-        <div className="ah-nav-right">
-          <span className="ah-nav-tag">
-            <span className="ah-blink" style={{ color: "var(--accent)" }}>●</span>
-            Available for work
-          </span>
-          <button className="ah-nav-cta">Hire Us</button>
-        </div>
-      </nav>
+      )}
 
-      {/* HERO */}
-      <section className="ah-hero">
-        <div className="ah-grid" />
-        <div className="ah-scanline" />
-        <div className="ah-diag" />
-        <div className="ah-diag2" />
-        <div className="ah-orb ah-orb-1" />
-        <div className="ah-orb ah-orb-2" />
-        <div className="ah-orb ah-orb-3" />
+      <div className="lx-root" style={{ opacity: loaded ? 1 : 0, transition: "opacity 0.8s ease" }}>
+        {/* Cursor */}
+        <div className="lx-cursor" ref={cursorRef}><div className="lx-cursor-dot" /></div>
+        <div className="lx-cursor-ring" ref={ringRef} />
+        <div className="lx-cursor-text" ref={cursorTextRef}>Click</div>
+        <div className="lx-noise" />
 
-        <div className="ah-eyebrow">
-          <span className="ah-eyebrow-line" />
-          Creative Studio — 2024
-          <span className="ah-eyebrow-badge">New Projects Open</span>
-        </div>
+        {/* ── NAV ── */}
+        <nav className="lx-nav">
+          <div className="lx-logo">
+            <span className="lx-logo-gem" />
+            Atelier<span style={{ color: "var(--blue)" }}>.</span>
+          </div>
+          <ul className="lx-nav-links">
+            {["Work","Studio","Services","Journal","Contact"].map(l => (
+              <li key={l}><a href="#">{l}</a></li>
+            ))}
+          </ul>
+          <div className="lx-nav-right">
+            <span className="lx-nav-status">
+              <span className="lx-status-dot" />
+              Available
+            </span>
+            <button className="lx-mag-btn lx-nav-cta-btn"><span>Get in Touch</span></button>
+          </div>
+        </nav>
 
-        <h1 className="ah-title">
-          <span className="ah-line"><span className="ah-line-inner">We Build</span></span>
-          <span className="ah-line">
-            <span className="ah-line-inner ah-outline" data-text="Digital">Digital</span>
-          </span>
-          <span className="ah-line"><span className="ah-line-inner">Experiences.</span></span>
-        </h1>
+        {/* ── HERO ── */}
+        <section className="lx-hero">
+          <canvas id="lx-canvas" />
+          <div className="lx-grid" />
+          <div className="lx-hr-deco lx-hr-top" />
+          <div className="lx-hr-deco lx-hr-bot" />
+          <div className="lx-vline lx-vline-1" />
+          <div className="lx-vline lx-vline-2" />
+          <div className="lx-orb lx-orb-1" />
+          <div className="lx-orb lx-orb-2" />
 
-        <div className="ah-hero-foot">
-          <p className="ah-desc">
-            Crafting high-performance web experiences that merge bold design with surgical engineering — built to convert, built to last.
-          </p>
-
-          <div className="ah-cta-group">
-            <button className="ah-btn-primary"><span>Start a Project</span></button>
-            <button className="ah-btn-secondary">
-              View our work
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                <path d="M5 12h14M12 5l7 7-7 7" />
-              </svg>
-            </button>
-            <div className="ah-scroll-indicator">
-              <div className="ah-scroll-line" />
-              Scroll
-            </div>
+          {/* Simulated video bg */}
+          <div className="lx-video-bg">
+            <div className="lx-video-overlay" />
           </div>
 
-          <div className="ah-stat-group">
-            {STATS_DATA.map(({ id, label, suffix }) => (
-              <div className="ah-stat" key={id}>
-                <div className="ah-stat-num" id={id}>0{suffix}</div>
-                <div className="ah-stat-label">{label}</div>
+          <div className="lx-hero-content">
+            <div className="lx-eyebrow">
+              <span className="lx-eyebrow-bar" />
+              Luxury Digital Studio
+              <span className="lx-eyebrow-year">Est. 2018</span>
+            </div>
+
+            <h1 className="lx-title">
+              <span className="lx-line"><span className="lx-line-inner lx-title-bold">We Craft</span></span>
+              <span className="lx-line"><span className="lx-line-inner lx-title-italic">Digital</span></span>
+              <span className="lx-line"><span className="lx-line-inner">Excellence<span className="lx-title-gold">.</span></span></span>
+            </h1>
+
+            <div className="lx-hero-foot">
+              <p className="lx-desc">
+                A boutique studio specialising in high-end digital experiences for discerning brands. Where precision engineering meets refined aesthetics.
+              </p>
+              <div className="lx-cta-col">
+                <button className="lx-mag-btn"><span>Begin a Project</span></button>
+                <button className="lx-ghost-btn">View Our Work</button>
+                <div className="lx-scroll-hint">
+                  <div className="lx-scroll-pip" />
+                  Scroll
+                </div>
               </div>
+              <div className="lx-stats-col">
+                {STATS_DATA.map(({ id, label, suffix }) => (
+                  <div className="lx-stat" key={id}>
+                    <div className="lx-stat-num" id={id}>0{suffix}</div>
+                    <div className="lx-stat-label">{label}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ── TICKER ── */}
+        <div className="lx-ticker">
+          <div className="lx-ticker-track">
+            {tickerDupe.map((w, i) => (
+              <span className="lx-ticker-item" key={i}>
+                <span className="lx-ticker-word">{w}</span>
+                <span className="lx-ticker-gem" />
+              </span>
             ))}
           </div>
         </div>
-      </section>
 
-      {/* TICKER */}
-      <div className="ah-ticker">
-        <div className="ah-ticker-track">
-          {tickerDupe.map((t, i) => (
-            <span className="ah-ticker-item" key={i}>
-              {t} <b>✦</b>
-            </span>
-          ))}
-        </div>
-      </div>
-
-      {/* FEATURES */}
-      <section className="ah-features">
-        <div className="ah-feat-header">
-          <div className="ah-feat-kicker">
-            <span className="ah-feat-kicker-num">02</span>
-            Our Capabilities
-          </div>
-          <div className="ah-feat-headline">
-            What We <em>Do</em> Best
-          </div>
-        </div>
-
-        <div className="ah-feat-grid">
-          {FEATURES_DATA.map((f, i) => (
-            <div className={`ah-card ah-card-${i + 1}`} key={i}>
-              <div className="ah-card-num">{f.num}</div>
-              <div className="ah-card-icon">{f.icon}</div>
-              <div className="ah-card-title">{f.title}</div>
-              <p className="ah-card-text">{f.text}</p>
-              <span className="ah-card-tag">{f.tag}</span>
-            </div>
-          ))}
-        </div>
-
-        {/* Big marquee strip */}
-        <div className="ah-marquee-strip">
-          {[0,1].map(k => (
-            <div className="ah-marquee-text" key={k}>
-              {["Design","Develop","Deliver","Launch","Create","Build","Ship"].map((w, j) => (
-                <span key={j}>{j % 3 === 1 ? <span> {w} </span> : ` ${w} — `}</span>
+        {/* ── HORIZONTAL SCROLL / WORK ── */}
+        <div className="lx-hscroll-section" ref={hscrollRef} style={{ height: "300vh" }}>
+          <div className="lx-hscroll-sticky">
+            <div className="lx-hscroll-track" ref={htrackRef}>
+              <div className="lx-work-intro">
+                <div className="lx-section-kicker">
+                  <span className="lx-kicker-line" />
+                  Selected Work
+                </div>
+                <div className="lx-section-title">
+                  Projects That<br /><em>Define</em> Excellence
+                </div>
+              </div>
+              {WORK_CARDS.map((c, i) => (
+                <div className="lx-work-card" key={i}>
+                  <div className="lx-work-card-bg" style={{ background: c.bg }} />
+                  <div className="lx-work-card-overlay" />
+                  <div className="lx-work-arrow">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+                      <path d="M7 17L17 7M7 7h10v10" />
+                    </svg>
+                  </div>
+                  <div className="lx-work-card-content">
+                    <div className="lx-work-tag">{c.tag}</div>
+                    <div className="lx-work-title">{c.title}</div>
+                    <div className="lx-work-year">{c.year}</div>
+                  </div>
+                </div>
               ))}
             </div>
-          ))}
+          </div>
         </div>
-      </section>
 
-      {/* FOOTER */}
-      <footer className="ah-footer">
-        <span className="ah-footer-copy">© 2024 Brand Studio. All rights reserved.</span>
-        <div className="ah-footer-links">
-          {["Twitter","LinkedIn","Dribbble","GitHub"].map(l => (
-            <a key={l} href="#">{l}</a>
-          ))}
+        {/* ── FEATURES ── */}
+        <section className="lx-features">
+          <div className="lx-feat-header-wrap">
+            <div className="lx-section-kicker"><span className="lx-kicker-line" />Our Capabilities</div>
+            <div className="lx-section-title">Built for <em>Discerning</em> Brands</div>
+          </div>
+          <div className="lx-feat-grid">
+            {FEATURES_DATA.map((f, i) => (
+              <div className={`lx-feat-card ${f.cls}`} key={i}>
+                <div className="lx-feat-num">{f.num}</div>
+                <div className="lx-feat-icon">{f.icon}</div>
+                <div className="lx-feat-title">{f.title}</div>
+                <p className="lx-feat-text">{f.text}</p>
+                <span className="lx-feat-tag">{f.tag}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* ── MARQUEE ── */}
+        <div className="lx-marquee">
+          <div className="lx-marquee-inner">
+            {["Craft","Excellence","Precision","Luxury","Digital","Artistry","Craft","Excellence","Precision","Luxury","Digital","Artistry"].map((w, i) => (
+              <span className={`lx-marquee-word${i % 5 === 2 ? " colored" : ""}`} key={i}> {w} — </span>
+            ))}
+          </div>
         </div>
-      </footer>
-    </div>
+
+        {/* ── TESTIMONIALS ── */}
+        <section className="lx-testimonials">
+          <div className="lx-section-kicker"><span className="lx-kicker-line" />Client Voices</div>
+          <div className="lx-section-title">What Our <em>Clients</em> Say</div>
+          <div className="lx-test-grid">
+            {TESTIMONIALS.map((t, i) => (
+              <div className="lx-test-card" key={i}>
+                <div className="lx-test-stars">{[...Array(5)].map((_, j) => <span className="lx-test-star" key={j}>★</span>)}</div>
+                <p className="lx-test-quote">"{t.quote}"</p>
+                <div className="lx-test-author">
+                  <div className="lx-test-avatar">{t.initial}</div>
+                  <div>
+                    <div className="lx-test-name">{t.name}</div>
+                    <div className="lx-test-role">{t.role}</div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* ── MARQUEE 2 ── */}
+        <div className="lx-marquee">
+          <div className="lx-marquee-inner rev">
+            {["Strategy","Execution","Results","Innovation","Trust","Performance","Strategy","Execution","Results","Innovation","Trust","Performance"].map((w, i) => (
+              <span className={`lx-marquee-word${i % 4 === 1 ? " colored" : ""}`} key={i}> {w} — </span>
+            ))}
+          </div>
+        </div>
+
+        {/* ── PRICING ── */}
+        <section className="lx-pricing">
+          <div className="lx-pricing-header-wrap">
+            <div className="lx-section-kicker"><span className="lx-kicker-line" />Investment</div>
+            <div className="lx-section-title">Transparent <em>Pricing</em></div>
+          </div>
+          <div className="lx-price-grid">
+            {PRICING_DATA.map((p, i) => (
+              <div className={`lx-price-card${p.featured ? " featured" : ""}`} key={i}>
+                <div className="lx-price-tier">{p.tier}</div>
+                <div className="lx-price-amount">{p.amount}</div>
+                <div className="lx-price-period">{p.period}</div>
+                <div className="lx-price-divider" />
+                {p.features.map((f, j) => (
+                  <div className="lx-price-feature" key={j}>
+                    <span className="lx-price-check">◆</span> {f}
+                  </div>
+                ))}
+                <button className="lx-price-btn">Begin This Journey</button>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* ── FOOTER ── */}
+        <footer className="lx-footer">
+          <div className="lx-footer-top">
+            <div className="lx-footer-brand">
+              <div className="lx-footer-logo">
+                <span className="lx-logo-gem" style={{ width: "6px", height: "6px" }} />
+                Atelier<span style={{ color: "var(--blue)" }}>.</span>
+              </div>
+              <p className="lx-footer-tagline">A boutique digital studio crafting luxury experiences for brands that refuse to compromise.</p>
+            </div>
+            <div>
+              <div className="lx-footer-col-title">Services</div>
+              <ul className="lx-footer-links">
+                {["Web Design","Development","Branding","Motion","Strategy"].map(l => <li key={l}><a href="#">{l}</a></li>)}
+              </ul>
+            </div>
+            <div>
+              <div className="lx-footer-col-title">Studio</div>
+              <ul className="lx-footer-links">
+                {["About","Team","Careers","Journal","Awards"].map(l => <li key={l}><a href="#">{l}</a></li>)}
+              </ul>
+            </div>
+            <div>
+              <div className="lx-footer-col-title">Contact</div>
+              <ul className="lx-footer-links">
+                {["hello@atelier.studio","New York / London","Press Inquiries","Partnership","Privacy Policy"].map(l => <li key={l}><a href="#">{l}</a></li>)}
+              </ul>
+            </div>
+          </div>
+          <div className="lx-footer-bottom">
+            <span className="lx-footer-copy">© 2024 Atelier Studio. All rights reserved.</span>
+            <div className="lx-footer-socials">
+              {["𝕏","in","Be","Gh"].map(s => <a key={s} href="#" className="lx-social-icon">{s}</a>)}
+            </div>
+          </div>
+        </footer>
+      </div>
+    </>
   );
 }
+
+
+
+
+
+
+
+
+
+
